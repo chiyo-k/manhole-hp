@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デジタルカタログ｜株式会社マンホール商会</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif; background: #2b3540; color: #fff; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #0b4f8a; flex-wrap: wrap; }
+  header a.home { color: #fff; text-decoration: none; font-weight: bold; white-space: nowrap; }
+  header .title { font-size: 15px; opacity: .9; white-space: nowrap; }
+  header .sp { flex: 1; }
+  button, .btn { font: inherit; font-size: 14px; background: #fff; color: #0b4f8a; border: none; border-radius: 5px; padding: 6px 12px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); }
+  input[type=search] { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 5px; border: none; width: 180px; }
+  .wrap { flex: 1; display: flex; min-height: 0; }
+  aside { width: 300px; background: #1f2830; overflow-y: auto; padding: 10px; flex-shrink: 0; }
+  aside h3 { font-size: 14px; margin: 8px 0 6px; color: #9fc3e6; }
+  aside a { display: block; color: #e6edf3; text-decoration: none; font-size: 13px; padding: 4px 6px; border-radius: 4px; }
+  aside a:hover, aside a.on { background: #0b4f8a; }
+  aside a.chapter { font-weight: bold; margin-top: 6px; color: #fff; }
+  aside a .pg { float: right; opacity: .6; }
+  aside .hit { font-size: 12px; opacity: .8; display: block; }
+  aside mark { background: #ffd54f; color: #000; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; min-width: 0; overflow: hidden; touch-action: pan-y; }
+  .book { display: flex; box-shadow: 0 6px 30px rgba(0,0,0,.5); background: #fff; transition: opacity .18s, transform .18s; }
+  .book.turn-next { opacity: 0; transform: translateX(-30px); }
+  .book.turn-prev { opacity: 0; transform: translateX(30px); }
+  .book img { display: block; height: 100%; width: auto; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+  .book img + img { border-left: 1px solid #ccc; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); font-size: 30px; width: 48px; height: 80px; background: rgba(0,0,0,.35); color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+  .nav.prev { left: 8px; } .nav.next { right: 8px; }
+  footer { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px; background: #1f2830; font-size: 14px; }
+  footer input { width: 60px; font: inherit; text-align: center; padding: 4px; border-radius: 4px; border: none; }
+  footer input[type=range] { width: 260px; }
+  /* 拡大 */
+  .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; overflow: auto; z-index: 20; }
+  .zoom.on { display: block; }
+  .zoom img { display: block; margin: 0 auto; width: min(1400px, 200vw); cursor: zoom-out; }
+  .zoom .close { position: fixed; top: 10px; right: 10px; z-index: 21; }
+  @media (max-width: 800px) {
+    aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 15; transform: translateX(-100%); transition: transform .2s; width: 85vw; }
+    body.toc-open aside { transform: none; }
+    header .title { display: none; }
+    input[type=search] { width: 130px; }
+    .nav { width: 36px; height: 60px; font-size: 22px; }
+    footer input[type=range] { width: 120px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../index.html">← マンホール商会</a>
+  <span class="title" id="bookTitle"></span>
+  <button class="ghost" id="tocBtn">目次</button>
+  <span class="sp"></span>
+  <form id="searchForm"><input type="search" id="q" placeholder="ことばでさがす（例：MHK900）"></form>
+  <a class="btn" id="pdf" target="_blank" rel="noopener">PDF</a>
+</header>
+<div class="wrap">
+  <aside id="side"></aside>
+  <div class="stage" id="stage">
+    <div class="book" id="book"></div>
+    <button class="nav prev" id="prev" aria-label="前のページ">‹</button>
+    <button class="nav next" id="next" aria-label="次のページ">›</button>
+  </div>
+</div>
+<footer>
+  <input type="range" id="slider" min="1" value="1">
+  <span><input type="number" id="pageNo" min="1"> / <span id="total"></span> ページ</span>
+</footer>
+<div class="zoom" id="zoom"><button class="close" id="zoomClose">閉じる ✕</button><img id="zoomImg" alt=""></div>
+
+<script src="book.js"></script>
+<script>
+"use strict";
+const B = window.BOOK;
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(3, "0");
+let page = 1;          // 今見ているページ（見開きのときは左のページ）
+let spread = true;     // 見開きで見るか（画面が横長のとき）
+
+$("bookTitle").textContent = B.title;
+$("total").textContent = B.pages;
+$("slider").max = B.pages;
+$("pdf").href = B.pdf;
+
+// 見開き：1ページ目（表紙）だけは1枚、そのあとは 2-3, 4-5 …
+function pagesAt(p) {
+  if (!spread || p === 1) return [p];
+  const left = p % 2 === 0 ? p : p - 1;
+  return left + 1 <= B.pages ? [left, left + 1] : [left];
+}
+function decideSpread() {
+  const st = $("stage");
+  spread = st.clientWidth / st.clientHeight > 1.05;
+}
+function fit() {
+  const st = $("stage");
+  const ps = pagesAt(page);
+  const h = Math.min(st.clientHeight - 24, (st.clientWidth - 110) / ps.length * B.ratio);
+  $("book").style.height = h + "px";
+}
+function show(p, dir) {
+  decideSpread();
+  page = Math.max(1, Math.min(B.pages, p));
+  const ps = pagesAt(page);
+  page = ps[0];
+  const book = $("book");
+  const draw = () => {
+    book.innerHTML = ps.map((n) => `<img src="pages/p${pad(n)}.jpg" data-n="${n}" alt="${n}ページ">`).join("");
+    fit();
+    book.className = "book";
+  };
+  if (dir) { book.className = "book " + (dir > 0 ? "turn-next" : "turn-prev"); setTimeout(draw, 150); } else draw();
+  $("pageNo").value = page;
+  $("slider").value = page;
+  history.replaceState(null, "", "#p=" + page);
+  // 次のページを先に読んでおく
+  pagesAt(Math.min(B.pages, ps[ps.length - 1] + 1)).forEach((n) => { new Image().src = `pages/p${pad(n)}.jpg`; });
+  // 目次の今いる章に印
+  let cur = null;
+  document.querySelectorAll("aside a[data-p]").forEach((a) => { a.classList.remove("on"); if (Number(a.dataset.p) <= page) cur = a; });
+  if (cur && !$("q").value) cur.classList.add("on");
+}
+const next = () => show(pagesAt(page).slice(-1)[0] + 1, 1);
+const prev = () => show(page - (spread && page > 2 ? 2 : 1), -1);
+$("next").onclick = next;
+$("prev").onclick = prev;
+$("slider").oninput = (e) => show(Number(e.target.value));
+$("pageNo").onchange = (e) => show(Number(e.target.value));
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") next();
+  if (e.key === "ArrowLeft") prev();
+  if (e.key === "Escape") $("zoom").classList.remove("on");
+});
+// 指でめくる
+let sx = null;
+$("stage").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+$("stage").addEventListener("touchend", (e) => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx;
+  if (Math.abs(dx) > 50) (dx < 0 ? next : prev)();
+  sx = null;
+});
+// 拡大
+$("book").addEventListener("click", (e) => {
+  const img = e.target.closest("img");
+  if (!img) return;
+  $("zoomImg").src = img.src;
+  $("zoom").classList.add("on");
+  $("zoom").scrollTo(0, 0);
+});
+$("zoomImg").onclick = $("zoomClose").onclick = () => $("zoom").classList.remove("on");
+window.addEventListener("resize", () => show(page));
+
+// 目次
+function drawToc() {
+  $("side").innerHTML = "<h3>目次</h3>" + B.toc.map((t) =>
+    `<a href="#p=${t.p}" data-p="${t.p}" class="${t.chapter ? "chapter" : ""}">${esc(t.t)}<span class="pg">${t.p}</span></a>`).join("");
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+$("side").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-p]");
+  if (!a) return;
+  e.preventDefault();
+  show(Number(a.dataset.p));
+  document.body.classList.remove("toc-open");
+});
+$("tocBtn").onclick = () => {
+  if ($("q").value) { $("q").value = ""; drawToc(); }
+  document.body.classList.toggle("toc-open");
+};
+
+// ことばでさがす（全角・半角、大文字・小文字の違いは気にしない）
+const norm = (s) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+const normText = B.text.map(norm);
+$("searchForm").onsubmit = (e) => {
+  e.preventDefault();
+  const q = norm($("q").value);
+  if (!q) { drawToc(); return; }
+  const hits = [];
+  normText.forEach((t, i) => {
+    const k = t.indexOf(q);
+    if (k >= 0) {
+      const raw = B.text[i].normalize("NFKC");
+      const rk = raw.toLowerCase().indexOf($("q").value.normalize("NFKC").toLowerCase().trim());
+      const at = rk >= 0 ? rk : 0;
+      const ctx = raw.slice(Math.max(0, at - 20), at + 40);
+      hits.push({ p: i + 1, ctx });
+    }
+  });
+  const title = (p) => { let t = ""; B.toc.forEach((x) => { if (x.p <= p) t = x.t; }); return t; };
+  $("side").innerHTML = `<h3>「${esc($("q").value)}」 ${hits.length}ページ</h3>` +
+    (hits.length ? hits.map((h) => `<a href="#p=${h.p}" data-p="${h.p}">${esc(title(h.p))}<span class="pg">${h.p}</span><span class="hit">…${esc(h.ctx)}…</span></a>`).join("")
+      : "<p style='font-size:13px'>見つかりませんでした。</p>") +
+    `<p><button class="ghost" onclick="document.getElementById('q').value='';drawToc()">目次にもどる</button></p>`;
+  document.body.classList.add("toc-open");
+  if (hits.length) show(hits[0].p);
+};
+
+drawToc();
+const m = location.hash.match(/p=(\d+)/);
+show(m ? Number(m[1]) : 1);
+</script>
+</body>
+</html>

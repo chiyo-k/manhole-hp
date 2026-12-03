@@ -10,17 +10,23 @@
 <body>
 <div id="site-header"></div>
 
-<section class="hero">
+<section class="hero hero-video">
+  <!-- イメージ動画：できたら hero.mp4（音なし・短く）を images/ に置くと、ここで音なしでくり返し流れる。今は静止画（写真）が出る -->
+  <video class="hero-bg" autoplay muted loop playsinline poster="" id="heroVideo">
+    <source src="images/hero.mp4" type="video/mp4">
+  </video>
+  <div class="hero-shade"></div>
   <div class="inner">
     <div>
       <h1>私たちは<br>ハンドホール作りの<br>プロフェッショナルです。</h1>
       <p>電力・通信・信号用のハンドホールをはじめ、鉄蓋、埋設標、ポール基礎、ケーブルトラフまで。官公庁仕様からオリジナル製品、穴加工まで、まとめてお任せください。</p>
       <div class="btns">
         <a class="btn btn-em" href="estimate.html">概算見積もり（登録済みのお客様）</a>
-        <a class="btn btn-line" href="catalog.html">カタログを見る</a>
+        <a class="btn btn-line" href="digital/index.html">デジタルカタログを見る</a>
       </div>
+      <p style="margin-top:18px"><a class="btn-sound" id="soundBtn" href="#">▶ イメージ動画を音つきで見る（YouTube）</a></p>
     </div>
-    <div class="photo">写真：工場・製品（あとで入れます）</div>
+    <div class="photo hero-photo">イメージ動画・写真（作成中）</div>
   </div>
 </section>
 
@@ -71,7 +77,33 @@
   </div>
 </section>
 
+
+<section class="block gray">
+  <div class="inner" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
+    <div>
+      <h2 class="sec">Instagram で見る</h2>
+      <p class="lead" style="margin:0">工場のようすや製品、施工の写真をお届けします。</p>
+    </div>
+    <a class="btn btn-ig" id="igBtn" href="#" target="_blank" rel="noopener">Instagram をひらく</a>
+  </div>
+</section>
 <div id="site-footer"></div>
 <script src="common.js"></script>
+<script>
+// Instagram と YouTube のボタン（アドレスは common.js の SITE_LINKS）
+(function () {
+  const L = window.SITE_LINKS;
+  const ig = document.getElementById("igBtn");
+  if (L.instagram) ig.href = L.instagram; else ig.onclick = () => { alert("Instagram のアドレスは確認中です"); return false; };
+  document.getElementById("soundBtn").onclick = () => {
+    if (L.youtubeVideo) window.open(L.youtubeVideo, "_blank", "noopener"); else alert("イメージ動画は作成中です。できたら YouTube のアドレスを入れます。");
+    return false;
+  };
+  // 動画のファイルがまだないときは、動画の場所を消して静止画（写真）を出す
+  const v = document.getElementById("heroVideo");
+  v.addEventListener("error", () => v.remove(), true);
+  v.querySelector("source").addEventListener("error", () => v.remove());
+})();
+</script>
 </body>
 </html>
