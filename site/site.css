@@ -130,3 +130,18 @@ form.form textarea { min-height: 140px; }
 /* 製品紹介の1つずつ */
 .prod { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .prod { grid-template-columns: 1fr; } }
+
+/* 製品ごとのページ */
+.prod .thumb img { width: 100%; border: 1px solid var(--line); border-radius: 4px; display: block; }
+.prod .thumb:hover img { border-color: var(--main); }
+.sec-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 12px 0 8px; }
+.sec-toc a { font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 2px 10px; text-decoration: none; }
+.label-explain { background: #6b7a89; color: #fff; font-size: 12px; padding: 1px 8px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+details.models summary { cursor: pointer; color: var(--main); font-weight: bold; margin: 6px 0; }
+.models-table { font-size: 14px; max-width: 520px; }
+table.info.models-table th, table.info.models-table td { padding: 4px 10px; }
+.models-table .num { text-align: right; width: 110px; }
+.prod-links { margin: 12px 0 0; }
+.prod-links .btn { padding: 6px 16px; font-size: 14px; }
+.prod { grid-template-columns: 200px 1fr; }
+@media (max-width: 760px) { .prod { grid-template-columns: 1fr; } .prod .thumb img { max-width: 220px; } }
