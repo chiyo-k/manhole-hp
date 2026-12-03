@@ -1,0 +1,14 @@
+# カタログのPDF（大きい・ホームページからだれでも取れる）
+catalog/
+*.pdf
+# 秘密の鍵・お客様の情報（GitHub に入れない）
+.env
+.env.*
+*.dev.vars
+.secrets*
+*.sqlite
+customers*.csv
+customers*.xlsx
+.wrangler/
+node_modules/
+__pycache__/

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概算見積もり（ためし版）｜株式会社マンホール商会</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="trial-band">ためし版です。値段はすべて仮（本物ではありません）。作った見積書は、このブラウザの中にだけ残ります。</div>
+<header class="site">
+  <div class="logo">株式会社マンホール商会</div>
+  <div class="who"><span id="who"></span> 様 <button class="small" id="logout">ログアウト</button></div>
+</header>
+<main>
+  <h1>概算見積もり</h1>
+  <p class="muted">製品と数量・穴加工を選ぶと、概算の金額がすぐにわかります。正式なお見積りは、本社営業部が作成します。</p>
+
+  <div class="card">
+    <h2>物件のこと</h2>
+    <div class="row">
+      <div style="flex:2"><label for="title">件名（物件名）</label><input type="text" id="title" style="width:100%" placeholder="例：○○マンション 電気設備工事"></div>
+      <div style="flex:1"><label for="place">納品場所（わかれば）</label><input type="text" id="place" style="width:100%" placeholder="例：東京都杉並区"></div>
+    </div>
+  </div>
+
+  <div id="items"></div>
+  <p class="no-print"><button class="primary" id="addItem">＋ ハンドホールを足す</button></p>
+
+  <div class="card totals" id="totals"></div>
+
+  <div class="card">
+    <label for="memo">本社へのメモ（任意）</label>
+    <textarea id="memo" placeholder="例：納期は来年3月ごろ、運搬の条件など"></textarea>
+    <p style="text-align:center;margin-top:16px">
+      <button class="primary big" id="make">概算見積書を作る（印刷・PDF）</button>
+    </p>
+    <p class="muted" style="text-align:center">印刷の画面で「PDFに保存」を選ぶと、PDFになります。</p>
+  </div>
+
+  <div class="card">
+    <h2>これまでに作った概算見積書</h2>
+    <div id="history"></div>
+  </div>
+</main>
+
+<div id="sheet"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+"use strict";
+const me = Trial.current();
+if (!me) location.href = "index.html";
+document.getElementById("who").textContent = me ? me.name : "";
+document.getElementById("logout").onclick = () => { Trial.logout(); location.href = "index.html"; };
+
+const KEY_DRAFT = "hp_trial_draft";
+let state = loadDraft();
+function loadDraft() {
+  try { const s = JSON.parse(localStorage.getItem(KEY_DRAFT)); if (s && s.items) return s; } catch {}
+  return { title: "", place: "", memo: "", items: [newItem()] };
+}
+function saveDraft() { localStorage.setItem(KEY_DRAFT, JSON.stringify(state)); }
+function newItem() {
+  const g = "MHK900";
+  const it = { group: g, h: 1200, sets: 1, top: "", bottom: "", base: "", mids: [], uppers: [], holes: [] };
+  Object.assign(it, autoCompose(g, it.h) || {});
+  return it;
+}
+
+["title", "place", "memo"].forEach((id) => {
+  const el = document.getElementById(id);
+  el.value = state[id] || "";
+  el.addEventListener("input", () => { state[id] = el.value; saveDraft(); });
+});
+
+function opt(value, label, selected) {
+  return `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
+}
+function partOptions(g, role, selected, allowNone) {
+  const parts = (Cat.groups[g]?.parts || []).filter((p) => p.role === role);
+  let s = allowNone ? opt("", "なし", !selected) : "";
+  parts.forEach((p) => { s += opt(p.code, `${p.name}（${p.code}）`, p.code === selected); });
+  return s;
+}
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = state.items.map((it, i) => renderItem(it, i)).join("");
+  renderTotals();
+  renderHistory();
+}
+
+function renderItem(it, i) {
+  const g = Cat.groups[it.group];
+  const lines = itemLines(it);
+  const sub = lines.reduce((s, l) => s + (l.amount || 0), 0);
+  const missing = lines.some((l) => l.amount == null);
+  const h = innerHeight(it);
+  const hasBase = (g?.parts || []).some((p) => p.role === "底板");
+  return `
+  <div class="card" data-i="${i}">
+    <div class="item-head">
+      <h2>ハンドホール ${"①②③④⑤⑥⑦⑧⑨⑩"[i] || i + 1}</h2>
+      <span><button class="small" data-act="copy">同じものをもう1つ</button>
+      ${state.items.length > 1 ? '<button class="small danger" data-act="del">この製品を消す</button>' : ""}</span>
+    </div>
+    <div class="row">
+      <div><label>製品（大きさ）</label>
+        <select data-f="group">${Cat.groupList.map((x) => opt(x.key, `${x.series}型 ${x.size}□`, x.key === it.group)).join("")}</select></div>
+      <div><label>内側の高さ（mm）</label>
+        <input type="number" data-f="h" step="50" min="300" value="${esc(it.h)}" style="width:110px">
+        <button class="small" data-act="auto">部材を自動で選ぶ</button></div>
+      <div><label>台数</label><input type="number" data-f="sets" min="1" value="${esc(it.sets)}"> 台</div>
+    </div>
+
+    <div class="section-title">部材の組み合わせ</div>
+    <div class="row">
+      <div><label>上部</label><select data-f="top">${partOptions(it.group, "上部", it.top, true)}</select></div>
+      <div><label>下部</label><select data-f="bottom">${partOptions(it.group, "下部", it.bottom, true)}</select></div>
+      ${hasBase ? `<div><label>底板</label><select data-f="base">${partOptions(it.group, "底板", it.base, true)}</select></div>` : ""}
+    </div>
+    <label>中間</label>
+    ${(it.mids || []).map((m, k) => `
+      <div class="row" style="margin-bottom:4px">
+        <select data-list="mids" data-k="${k}" data-f2="code">${partOptions(it.group, "中間", m.code, false)}</select>
+        <span><input type="number" data-list="mids" data-k="${k}" data-f2="qty" min="0" value="${esc(m.qty)}"> 個</span>
+        <button class="small danger" data-act="rm" data-list="mids" data-k="${k}">×</button>
+      </div>`).join("")}
+    <button class="small" data-act="addMid">＋ 中間を足す</button>
+    <p class="${h === Number(it.h) ? "muted" : "error"}">組み合わせた内側の高さ：${h.toLocaleString()} mm
+      ${h === Number(it.h) ? "" : `（指定の ${Number(it.h).toLocaleString()} mm と合っていません）`}</p>
+
+    <div class="section-title">縁塊・調整（上にのせるもの）</div>
+    ${(it.uppers || []).map((u, k) => `
+      <div class="row" style="margin-bottom:4px">
+        <select data-list="uppers" data-k="${k}" data-f2="id">${Cat.C.upper.map((x, j) => opt(String(j), x.name, String(j) === String(u.id))).join("")}</select>
+        <span><input type="number" data-list="uppers" data-k="${k}" data-f2="qty" min="0" value="${esc(u.qty)}"> 個</span>
+        <button class="small danger" data-act="rm" data-list="uppers" data-k="${k}">×</button>
+      </div>`).join("")}
+    <button class="small" data-act="addUpper">＋ 縁塊・調整を足す</button>
+
+    <div class="section-title">穴加工（1台あたり）</div>
+    ${(it.holes || []).map((x, k) => `
+      <div class="row" style="margin-bottom:4px">
+        <select data-list="holes" data-k="${k}" data-f2="d">${Cat.C.holes.map((hh) => opt(hh.d, `φ${hh.d}${hh.ref ? `（${hh.ref}）` : ""}`, hh.d === Number(x.d))).join("")}</select>
+        <span><input type="number" data-list="holes" data-k="${k}" data-f2="qty" min="0" value="${esc(x.qty)}"> か所</span>
+        <button class="small danger" data-act="rm" data-list="holes" data-k="${k}">×</button>
+      </div>`).join("")}
+    <button class="small" data-act="addHole">＋ 穴を足す</button>
+    <p class="muted">穴の大きさは、管材の外径より大きいものを選んでください（カタログ P112）。穴の位置は、正式なご注文のときに打ち合わせます。</p>
+
+    <table class="parts">
+      <tr><th>品名</th><th>型式</th><th class="num">数量</th><th class="num">単価（円）</th><th class="num">金額（円）</th></tr>
+      ${lines.map((l) => `<tr><td>${esc(l.name)}</td><td>${esc(l.code)}</td><td class="num">${l.qty} ${l.unit}</td>
+        <td class="num">${yen(l.price)}</td><td class="num">${yen(l.amount)}</td></tr>`).join("")}
+    </table>
+    <div class="subtotal">この製品の小計：${sub.toLocaleString()} 円（税抜）</div>
+    ${missing ? '<p class="error">「お問い合わせ」の品は、金額に入っていません。</p>' : ""}
+  </div>`;
+}
+
+function totals() {
+  let sub = 0, missing = false;
+  state.items.forEach((it) => itemLines(it).forEach((l) => { if (l.amount == null) missing = true; else sub += l.amount; }));
+  const tax = Math.floor(sub * 0.1);
+  return { sub, tax, total: sub + tax, missing };
+}
+function renderTotals() {
+  const t = totals();
+  document.getElementById("totals").innerHTML = `
+    <div>小計（税抜）：${t.sub.toLocaleString()} 円</div>
+    <div>消費税（10%）：${t.tax.toLocaleString()} 円</div>
+    <div class="grand">概算合計：${t.total.toLocaleString()} 円</div>
+    <div class="muted">運賃・荷降ろし費は含みません（ためし版の仮の書き方です）。</div>
+    ${t.missing ? '<div class="error">「お問い合わせ」の品は合計に入っていません。</div>' : ""}`;
+}
+
+// 入力が変わったとき
+document.getElementById("items").addEventListener("change", onInput);
+function onInput(e) {
+  const card = e.target.closest("[data-i]");
+  if (!card) return;
+  const it = state.items[Number(card.dataset.i)];
+  const f = e.target.dataset.f;
+  if (f) {
+    it[f] = e.target.value;
+    if (f === "group") {
+      it.base = "";
+      Object.assign(it, { top: "", bottom: "", mids: [] }, autoCompose(it.group, Number(it.h)) || {});
+    }
+  } else if (e.target.dataset.list) {
+    it[e.target.dataset.list][Number(e.target.dataset.k)][e.target.dataset.f2] = e.target.value;
+  }
+  saveDraft(); render();
+}
+document.getElementById("items").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const i = Number(b.closest("[data-i]").dataset.i);
+  const it = state.items[i];
+  const g = Cat.groups[it.group];
+  switch (b.dataset.act) {
+    case "auto": {
+      const r = autoCompose(it.group, Number(it.h));
+      if (!r) { alert("この高さに合う組み合わせが見つかりませんでした。部材を手で選ぶか、本社営業部にお問い合わせください。"); return; }
+      Object.assign(it, r); break;
+    }
+    case "copy": state.items.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); break;
+    case "del": if (confirm("この製品を消しますか？")) state.items.splice(i, 1); else return; break;
+    case "addMid": it.mids.push({ code: g.parts.find((p) => p.role === "中間")?.code || "", qty: 1 }); break;
+    case "addUpper": it.uppers.push({ id: "0", qty: 1 }); break;
+    case "addHole": it.holes.push({ d: 100, qty: 1 }); break;
+    case "rm": it[b.dataset.list].splice(Number(b.dataset.k), 1); break;
+  }
+  saveDraft(); render();
+});
+document.getElementById("addItem").onclick = () => { state.items.push(newItem()); saveDraft(); render(); };
+
+// ---- 概算見積書 ----
+const ISSUER = {
+  name: "株式会社マンホール商会",
+  dept: "本社・営業部",
+  addr: "〒168-0062 東京都杉並区方南2-8-2",
+  tel: "TEL 03-3313-8231　FAX 03-3313-8232",
+};
+const VALID_DAYS = 30; // 有効期限（仮。和也さんに確認する）
+
+document.getElementById("make").onclick = () => {
+  const t = totals();
+  if (!state.items.some((it) => itemLines(it).length)) { alert("製品を選んでください。"); return; }
+  const now = new Date();
+  const ymd = (d) => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const hist = Trial.history();
+  const seq = hist.filter((h) => h.date.slice(0, 10) === now.toISOString().slice(0, 10)).length + 1;
+  const no = `G${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${me.code}-${String(seq).padStart(2, "0")}`;
+  const until = new Date(now.getTime() + VALID_DAYS * 86400000);
+  const rec = { no, date: now.toISOString(), code: me.code, customer: me.name, title: state.title, total: t.total, sub: t.sub,
+    state: JSON.parse(JSON.stringify(state)) };
+  hist.unshift(rec); Trial.saveHistory(hist);
+  renderSheet(rec, ymd(now), ymd(until));
+  renderHistory();
+  setTimeout(() => window.print(), 100);
+};
+
+function renderSheet(rec, issued, until) {
+  const st = rec.state;
+  let rows = "";
+  st.items.forEach((it, i) => {
+    const lines = itemLines(it);
+    if (!lines.length) return;
+    const g = Cat.groups[it.group];
+    rows += `<tr class="group"><td colspan="5">ハンドホール${"①②③④⑤⑥⑦⑧⑨⑩"[i] || i + 1}　${esc(g ? `${g.series}型 ${g.size}□` : "")}　内側の高さ ${innerHeight(it).toLocaleString()}mm × ${Number(it.sets) || 1}台</td></tr>`;
+    lines.forEach((l) => {
+      rows += `<tr><td>${esc(l.name)}</td><td>${esc(l.code)}</td><td class="num">${l.qty} ${l.unit}</td><td class="num">${yen(l.price)}</td><td class="num">${yen(l.amount)}</td></tr>`;
+    });
+  });
+  const tax = rec.total - rec.sub;
+  document.getElementById("sheet").innerHTML = `
+    <div class="trial-mark">【ためし版・値段は仮】</div>
+    <div class="title">概算見積書</div>
+    <div class="top">
+      <div>
+        <div class="to">${esc(rec.customer)}　御中</div>
+        <p>件名：${esc(st.title || "（なし）")}<br>${st.place ? `納品場所：${esc(st.place)}` : ""}</p>
+        <div class="sum-box">概算合計　${rec.total.toLocaleString()} 円（税込）</div>
+      </div>
+      <div>
+        <div class="meta">見積番号：${esc(rec.no)}<br>発行日：${issued}<br>有効期限：${until}<br>得意先コード：${esc(rec.code)}</div>
+        <div class="from"><div class="company">${ISSUER.name}</div>${ISSUER.dept}<br>${ISSUER.addr}<br>${ISSUER.tel}</div>
+      </div>
+    </div>
+    <table>
+      <tr><th>品名</th><th>型式</th><th>数量</th><th>単価（円）</th><th>金額（円）</th></tr>
+      ${rows}
+      <tr><td colspan="4" class="num">小計（税抜）</td><td class="num">${rec.sub.toLocaleString()}</td></tr>
+      <tr><td colspan="4" class="num">消費税（10%）</td><td class="num">${tax.toLocaleString()}</td></tr>
+      <tr><td colspan="4" class="num"><b>概算合計</b></td><td class="num"><b>${rec.total.toLocaleString()}</b></td></tr>
+    </table>
+    <div class="notes">
+      ・本書は、ホームページでお客様が作成された<b>概算</b>のお見積りです。正式なお見積りは、本社営業部にご依頼ください。<br>
+      ・運賃・荷降ろし費は含みません。穴の位置・加工の可否は、ご注文時の打ち合わせで決めさせていただきます。<br>
+      ・「お問い合わせ」と書かれた品は、金額に含まれていません。
+      ${st.memo ? `<br>・メモ：${esc(st.memo)}` : ""}
+    </div>`;
+}
+
+function renderHistory() {
+  const hist = Trial.history().filter((h) => h.code === me.code);
+  const box = document.getElementById("history");
+  if (!hist.length) { box.innerHTML = '<p class="muted">まだありません。</p>'; return; }
+  box.innerHTML = `<table class="parts history"><tr><th>見積番号</th><th>作った日</th><th>件名</th><th class="num">概算合計（税込）</th><th></th></tr>
+    ${hist.map((h, k) => `<tr><td>${esc(h.no)}</td><td>${new Date(h.date).toLocaleDateString("ja-JP")}</td><td>${esc(h.title)}</td>
+      <td class="num">${h.total.toLocaleString()} 円</td><td><button class="small" data-h="${k}">開く</button></td></tr>`).join("")}</table>`;
+  box.querySelectorAll("button[data-h]").forEach((b) => {
+    b.onclick = () => {
+      state = JSON.parse(JSON.stringify(hist[Number(b.dataset.h)].state));
+      ["title", "place", "memo"].forEach((id) => { document.getElementById(id).value = state[id] || ""; });
+      saveDraft(); render(); window.scrollTo(0, 0);
+    };
+  });
+}
+
+render();
+</script>
+</body>
+</html>

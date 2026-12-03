@@ -1,0 +1,113 @@
+/* ためし版 概算見積もり 画面の見た目 */
+:root {
+  --main: #0b4f8a;
+  --main-light: #e8f1fa;
+  --line: #c9d3dd;
+  --warn: #b3261e;
+  --text: #1f2933;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+  color: var(--text);
+  background: #f4f6f8;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.trial-band {
+  background: #fff3cd;
+  color: #7a5b00;
+  text-align: center;
+  padding: 6px 12px;
+  font-size: 14px;
+  border-bottom: 1px solid #e6d28a;
+}
+header.site {
+  background: var(--main);
+  color: #fff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+header.site .logo { font-size: 20px; font-weight: bold; letter-spacing: 0.05em; }
+header.site .who { font-size: 14px; }
+header.site button { margin-left: 8px; }
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 24px; margin: 8px 0 16px; color: var(--main); }
+h2 { font-size: 19px; margin: 0 0 12px; color: var(--main); }
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+label { display: block; font-weight: bold; margin: 10px 0 4px; font-size: 15px; }
+input[type=text], input[type=password], input[type=number], select, textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #9aa8b6;
+  border-radius: 6px;
+  background: #fff;
+  max-width: 100%;
+}
+input[type=number] { width: 90px; text-align: right; }
+textarea { width: 100%; min-height: 60px; }
+button {
+  font: inherit;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--main);
+  background: #fff;
+  color: var(--main);
+  cursor: pointer;
+}
+button.primary { background: var(--main); color: #fff; font-weight: bold; }
+button.big { font-size: 18px; padding: 12px 28px; }
+button.small { padding: 3px 10px; font-size: 14px; }
+button.danger { border-color: var(--warn); color: var(--warn); }
+header.site button { border-color: #fff; background: transparent; color: #fff; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.row > div { min-width: 140px; }
+.muted { color: #5f6b77; font-size: 14px; }
+.error { color: var(--warn); font-weight: bold; }
+.ok { color: #1e7b34; font-weight: bold; }
+table.parts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+table.parts th, table.parts td { border-bottom: 1px solid #e3e8ed; padding: 6px 6px; text-align: left; }
+table.parts th { background: var(--main-light); font-weight: bold; }
+table.parts td.num, table.parts th.num { text-align: right; white-space: nowrap; }
+.item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subtotal { text-align: right; font-size: 18px; font-weight: bold; margin-top: 10px; }
+.totals { text-align: right; font-size: 17px; }
+.totals .grand { font-size: 24px; color: var(--main); font-weight: bold; }
+.section-title { font-weight: bold; margin: 14px 0 4px; border-left: 4px solid var(--main); padding-left: 8px; }
+.login-box { max-width: 420px; margin: 40px auto; }
+.login-box input { width: 100%; }
+.history td { font-size: 15px; }
+
+/* ---- 概算見積書（印刷・PDF） ---- */
+#sheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 14mm 12mm; }
+  body { background: #fff; font-size: 11pt; }
+  .no-print, .trial-band, header.site, main { display: none !important; }
+  #sheet { display: block; }
+}
+#sheet .title { text-align: center; font-size: 22pt; letter-spacing: 0.4em; border-bottom: 3px double #000; padding-bottom: 4px; margin: 0 0 10px; }
+#sheet .top { display: flex; justify-content: space-between; gap: 16px; }
+#sheet .to { font-size: 15pt; border-bottom: 1px solid #000; padding: 0 30px 2px 0; margin-top: 16px; }
+#sheet .meta { font-size: 10pt; text-align: right; }
+#sheet .from { font-size: 10pt; margin-top: 10px; text-align: right; }
+#sheet .from .company { font-size: 13pt; font-weight: bold; }
+#sheet .sum-box { margin: 14px 0 6px; font-size: 14pt; border: 2px solid #000; padding: 6px 12px; display: inline-block; }
+#sheet table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 8px; }
+#sheet th, #sheet td { border: 1px solid #555; padding: 3px 5px; }
+#sheet th { background: #eee; }
+#sheet td.num { text-align: right; white-space: nowrap; }
+#sheet tr.group td { background: #f4f4f4; font-weight: bold; }
+#sheet .notes { font-size: 9pt; margin-top: 10px; border: 1px solid #555; padding: 6px 10px; }
+#sheet .trial-mark { color: #b3261e; font-weight: bold; text-align: center; font-size: 11pt; margin-bottom: 4px; }

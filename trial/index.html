@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ログイン｜概算見積もり（ためし版）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="trial-band">ためし版です。ログインは見かけだけで、値段はすべて仮です。</div>
+<header class="site"><div class="logo">株式会社マンホール商会</div><div class="who">概算見積もり</div></header>
+<main>
+  <div class="card login-box">
+    <h1>お客様ログイン</h1>
+    <p class="muted">本社でお客様登録をされている方だけがご利用いただけます。</p>
+    <form id="f">
+      <label for="code">得意先コード</label>
+      <input type="text" id="code" autocomplete="username" inputmode="numeric" required>
+      <label for="pw">パスワード</label>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <p id="msg" class="error"></p>
+      <button class="primary big" type="submit" style="width:100%">ログイン</button>
+    </form>
+    <p class="muted" style="margin-top:16px">
+      ためし用：得意先コード <b>100001</b>／パスワード <b>test1234</b><br>
+      はじめてご利用の方・パスワードを忘れた方は、本社営業部（TEL 03-3313-8231）へお問い合わせください。
+    </p>
+  </div>
+</main>
+<script src="app.js"></script>
+<script>
+document.getElementById("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const ok = Trial.login(document.getElementById("code").value.trim(), document.getElementById("pw").value);
+  if (ok) location.href = "mitsumori.html";
+  else document.getElementById("msg").textContent = "得意先コードかパスワードがちがいます。";
+});
+</script>
+</body>
+</html>
